@@ -1,5 +1,9 @@
 # Audit de sécurité DayFlow
 
+### Modèle de session actuel
+
+L'application démarre automatiquement une session Firebase anonyme et l'utilise comme identité pour les règles Firestore. Les écrans de compte et de déconnexion ont été retirés. Chaque navigateur possède son propre UID ; aucune récupération ou migration entre appareils n'est disponible. Les constats et recommandations historiques ci-dessous décrivent l'état observé lors de l'audit et ne reflètent pas tous ce parcours actuel.
+
 TODO : repasser en mode application après vérification sans violation. La CSP est temporairement en `Content-Security-Policy-Report-Only` pour le premier déploiement ; `X-Frame-Options: DENY` garde la protection contre l'encadrement pendant cette période.
 
 Audit réalisé sur la branche `audit-securite`, dépôt local, sans accès aux données Firebase réelles. Les essais de règles utilisent uniquement l’émulateur local. Un constat décrit un comportement confirmé par lecture ou test ; « suspicion » signale une hypothèse non démontrée. Les numéros de ligne sont ceux des fichiers observés avant les corrections de cet audit ; rechercher l’identifiant pour retrouver une ligne après évolution.

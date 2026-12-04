@@ -1,3 +1,3 @@
-Contient l'écran de connexion, les services et le contexte d'authentification Firebase.
+La session anonyme Firebase est créée automatiquement au premier lancement, puis restaurée par Firebase lors des visites suivantes. Elle fournit l'UID utilisé pour cloisonner les documents Firestore. Aucun écran de connexion, compte e-mail ou bouton de déconnexion n'est proposé.
 
-Le parcours principal utilise exclusivement l'adresse e-mail et le mot de passe. Le parcours « Continuer sans compte » conserve une session anonyme pour permettre la découverte de l'application sans créer de compte.
+Chaque navigateur possède sa propre session. Les sessions ne sont pas récupérables d'un appareil à l'autre ; supprimer les données du navigateur peut faire perdre l'accès aux données rattachées à cette session.

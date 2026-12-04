@@ -10,6 +10,8 @@ export interface Task {
   completedAt: Date | null;
   deletedAt: Date | null;
   dueDate: Date | null;
+  reminderAt: Date | null;
+  reminderSentAt: Date | null;
   priority: TaskPriority;
   startTime?: string | null;
   estimatedMinutes?: number | null;
@@ -28,6 +30,7 @@ export interface TaskInput {
   description?: string;
   priority?: TaskPriority;
   dueDate?: Date | null;
+  reminderAt?: Date | null;
   startTime?: string | null;
   estimatedMinutes?: number | null;
   listId?: string | null;
@@ -39,7 +42,7 @@ export interface TaskInput {
 }
 
 export type TaskUpdate = Partial<Pick<Task,
-  'title' | 'description' | 'dueDate' | 'priority' | 'startTime' | 'estimatedMinutes' |
+  'title' | 'description' | 'dueDate' | 'reminderAt' | 'priority' | 'startTime' | 'estimatedMinutes' |
   'listId' | 'tags' | 'links' | 'subtasks' | 'recurrence' | 'reminders'
 >>;
 

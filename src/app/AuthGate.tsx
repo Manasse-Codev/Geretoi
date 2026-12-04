@@ -1,20 +1,13 @@
-import type { PropsWithChildren } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
+import { Button } from '@/components/Button';
 import { useAuth } from '@/features/auth/useAuth';
 import { fr } from '@/i18n/fr';
 
-export interface AuthGateProps extends PropsWithChildren {
-  mode?: 'protected' | 'guest';
-}
-
-export function AuthGate({ children, mode = 'protected' }: AuthGateProps) {
-  const { user, loading } = useAuth();
-  const location = useLocation();
-
+export function AuthGate() {
+  const { user, loading, errorMessage, retry } = useAuth();
   if (loading) {
     return <main className="auth-loading" role="status"><span className="auth-loading__mark" aria-hidden="true" />{fr.auth.loading}</main>;
   }
-  if (mode === 'protected' && !user) return <Navigate replace state={{ from: location.pathname }} to="/login" />;
-  if (mode === 'guest' && user) return <Navigate replace to="/" />;
-  return children;
+  if (!user) return <main className="auth-loading" role="alert">{errorMessage ?? fr.auth.errors.unknown}<Button onClick={retry}>{fr.actions.retry}</Button></main>;
+  return <Outlet />;
 }

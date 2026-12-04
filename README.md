@@ -1,6 +1,6 @@
 # 🗓️ DayFlow — Todo list PWA pour organiser ses journées
 
-DayFlow est une **Progressive Web App** (installable, utilisable hors-ligne, synchronisée entre tous vos appareils) pour planifier, suivre et terminer ses tâches au quotidien. Pensée *mobile-first*, rapide et **100 % hébergeable gratuitement**.
+DayFlow est une **Progressive Web App** (installable, utilisable hors-ligne, avec sauvegarde liée à la session du navigateur) pour planifier, suivre et terminer ses tâches au quotidien. Pensée *mobile-first*, rapide et **100 % hébergeable gratuitement**.
 
 ---
 
@@ -10,12 +10,12 @@ La liste ci-dessous décrit le périmètre produit souhaité, pas l'état comple
 
 | Domaine | État livré |
 |---|---|
-| Authentification e-mail/mot de passe et session anonyme, tâches avec sauvegarde, complétion et corbeille | Disponible sous réserve d'activer les fournisseurs Firebase |
+| Session anonyme automatique, tâches avec sauvegarde, complétion et corbeille | Disponible sous réserve d'activer le fournisseur anonyme Firebase |
 | Aujourd'hui, listes, étiquettes, Planning hebdomadaire et Historique | Disponible, avec limites décrites dans la feuille de route |
 | Statistiques | Synthèse des tâches terminées chargées ; pas de taux global ni de temps de focus |
 | Préférences, thème, export XLSX/CSV et calendrier | Disponible |
-| Installation PWA et utilisation hors ligne | Disponible ; partage entrant et notifications restent à faire |
-| Récurrence automatique, rappels, recherche dans descriptions/sous-tâches, vues enregistrées | À faire |
+| Installation PWA, utilisation hors ligne et rappels push | Disponible après configuration du Worker décrite ci-dessous |
+| Récurrence automatique, recherche dans descriptions/sous-tâches, vues enregistrées | À faire |
 | Import XLSX, minuteur Pomodoro, collaboration et page d'accueil configurable | À faire |
 
 Le détail des fonctionnalités prévues ci-dessous sert de cible produit. Ne pas présenter les éléments marqués « À faire » comme disponibles.
@@ -90,9 +90,9 @@ Le détail des fonctionnalités prévues ci-dessous sert de cible produit. Ne pa
 - ✅ Raccourcis d'application (Ajouter une tâche, Aujourd'hui)
 - Partage entrant (Web Share Target) : prévu, pas encore disponible
 
-### 10. Compte et synchronisation multi-appareils
-- Connexion via **Firebase Authentication** (adresse e-mail/mot de passe ou session anonyme)
-- **Synchronisation en temps réel** entre téléphone, tablette et ordinateur
+### 10. Session et synchronisation
+- Une session anonyme Firebase démarre automatiquement, sans compte ni formulaire de connexion
+- **Synchronisation en temps réel** pour cette session ; chaque navigateur/appareil crée sa propre session anonyme
 - Utilisation hors-ligne : les modifications sont mises en file d'attente puis synchronisées automatiquement
 - Données isolées par utilisateur (règles de sécurité Firestore)
 - Export XLSX et CSV des tâches ; l'import XLSX est une évolution future
@@ -134,7 +134,7 @@ Le détail des fonctionnalités prévues ci-dessous sert de cible produit. Ne pa
 | Base de données + synchro | **Firestore** (persistance hors-ligne activée) | Gratuit (plan Spark) |
 | Authentification | **Firebase Auth** | Gratuit (plan Spark) |
 | Hébergement du front | **Vercel Hobby** (usage personnel non commercial) et **Cloudflare Pages**, déployés en parallèle | Gratuit selon les conditions de chaque plateforme |
-| Push (phase 2) | Firebase Cloud Messaging + Cloudflare Worker planifié | Gratuit |
+| Notifications push | Firebase Cloud Messaging + Cloudflare Worker planifié | Gratuit |
 | Dates | date-fns | Gratuit |
 | Glisser-déposer | dnd-kit | Gratuit |
 | Graphiques | Recharts | Gratuit |
@@ -159,13 +159,17 @@ Largement suffisant pour un usage personnel. Les limites gratuites évoluant ré
 
 ---
 
-## 🔔 Notifications push (phase 2)
+## 🔔 Rappels push
 
-Pour envoyer des rappels quand l'app est fermée, un petit serveur est nécessaire. Trois options :
+Les rappels utilisent Firebase Cloud Messaging dans le navigateur et un Cloudflare Worker planifié chaque minute. Ils fonctionnent lorsque l’application est fermée. Sur iPhone/iPad, la PWA doit être ajoutée à l’écran d’accueil. Le Worker n’utilise pas Cloud Functions.
 
-1. **Phase 1** : notifications locales uniquement (app ouverte ou récemment active) — gratuit, simple.
-2. **Sans carte bancaire** : un Cloudflare Worker avec déclencheur planifié (cron) qui lit les rappels à venir et envoie les push via Firebase Cloud Messaging. Vérifier les limites des tâches planifiées du plan gratuit Cloudflare.
-3. **Avec carte bancaire** : passer le projet Firebase en Blaze pour utiliser Cloud Functions (les quotas gratuits restent appliqués, mais la facturation devient possible au-delà).
+1. Dans **Firebase Console → Paramètres du projet → Cloud Messaging**, générer une paire de clés Web Push (VAPID) et récupérer l’ID d’expéditeur du projet.
+2. Renseigner `VITE_FIREBASE_MESSAGING_SENDER_ID` et `VITE_FIREBASE_VAPID_KEY` dans l’environnement du front (valeurs publiques), puis reconstruire le site. Ne jamais mettre de clé privée ni de compte de service dans `VITE_*`.
+3. Créer un compte de service Google Cloud dédié au Worker, activer Firebase Cloud Messaging API et lui accorder les rôles `Cloud Datastore User` et `Firebase Cloud Messaging API Admin`.
+4. Dans Cloudflare Workers, configurer `FIREBASE_PROJECT_ID` (variable) et `GOOGLE_SERVICE_ACCOUNT_JSON` (secret chiffré), puis déployer depuis la racine avec `npx wrangler deploy --config worker/wrangler.toml`. Le cron `* * * * *` envoie les rappels échus. Ne jamais ajouter le JSON du compte de service au dépôt.
+5. Dans DayFlow, toucher **Activer les rappels** dans Réglages, puis choisir une date et une heure sous **Rappel** dans une tâche.
+
+En local, conserver `VITE_USE_EMULATORS=true`. Les tests des règles utilisent les émulateurs ; l’envoi FCM réel exige le Worker et une configuration de développement autorisée à joindre les APIs Google.
 
 ---
 
@@ -176,14 +180,16 @@ users/{uid}
 ├── profile            # préférences (thème, langue, etc.)
 ├── lists/{listId}     # name, color, icon, order
 ├── tags/{tagId}       # name, color, order, createdAt, updatedAt
-└── tasks/{taskId}
-    ├── title, description, status
-    ├── priority, dueDate, startTime, estimatedMinutes
-    ├── listId, tags[], links[]
-    ├── subtasks[]     # { id, title, done }
-    ├── recurrence     # { type, interval, days[] }
-    ├── reminders[]    # { at, sent }
-    └── createdAt, updatedAt, deletedAt
+├── tasks/{taskId}
+│   ├── title, description, status
+│   ├── priority, dueDate, startTime, estimatedMinutes
+│   ├── listId, tags[], links[]
+│   ├── subtasks[]     # { id, title, done }
+│   ├── recurrence     # { type, interval, days[] }
+│   ├── reminders[]    # { at, sent }
+│   ├── reminderAt, reminderSentAt
+│   └── createdAt, updatedAt, deletedAt
+└── notificationTokens/{deviceId} # token par appareil
 ```
 
 La priorité `priority` est un entier : `1` = urgente, `2` = haute, `3` = normale (valeur par défaut) et `4` = basse. L'interface associe à chaque niveau un libellé et une icône, sans s'appuyer sur la couleur seule.
@@ -244,16 +250,15 @@ npm install
 ### 2. Configurer Firebase
 
 1. Créer un projet sur la [console Firebase](https://console.firebase.google.com) (rester sur le plan **Spark**)
-2. Activer **Authentication** (Google et/ou email)
+2. Activer **Authentication → Anonymous** uniquement
 3. Créer une base **Firestore** et publier les règles de `firestore.rules`
 4. Ajouter une application Web et copier la configuration
 5. Copier `.env.example` vers `.env` et renseigner les valeurs :
 
-Variables obligatoires : `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID` et `VITE_FIREBASE_APP_ID`. `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID` et `VITE_FIREBASE_MEASUREMENT_ID` sont optionnelles : le code actuel ne les utilise pas.
+Variables obligatoires : `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_PROJECT_ID` et `VITE_FIREBASE_APP_ID`. `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID` et `VITE_FIREBASE_MEASUREMENT_ID` sont inutilisées par le parcours actuel.
 
 ```env
 VITE_FIREBASE_API_KEY=...
-VITE_FIREBASE_AUTH_DOMAIN=...
 VITE_FIREBASE_PROJECT_ID=...
 VITE_FIREBASE_APP_ID=...
 # Optionnelles
@@ -298,7 +303,7 @@ Le dépôt est prévu pour être déployé en parallèle sur Vercel Hobby (usage
 `[x]` livré · `[~]` partiel · `[ ]` à faire
 
 **v1.0 — MVP**
-- [x] Authentification et synchronisation multi-appareils
+- [x] Session anonyme persistante et synchronisation de la session
 - [x] CRUD des tâches, sous-tâches et priorités
 - [x] Vue Aujourd'hui, listes et étiquettes
 - [x] Mode hors-ligne et installation PWA
@@ -325,7 +330,7 @@ Le dépôt est prévu pour être déployé en parallèle sur Vercel Hobby (usage
 
 ## 🔒 Confidentialité
 
-Les données sont stockées dans votre projet Firebase (Authentication et Firestore), rattachées à votre compte et protégées par des règles de sécurité : chaque utilisateur n'accède qu'à ses propres données. Une copie locale est conservée dans le navigateur pour le fonctionnement hors-ligne (non chiffrée par l'application : évitez de vous connecter depuis un appareil partagé). DayFlow n'initialise pas Firebase Analytics et n'envoie pas d'événements de mesure d'audience. Firebase traite les données nécessaires à l'authentification et au stockage ; aucune télémétrie analytique propre à l'application n'est activée.
+Les données sont rattachées à une session anonyme Firebase persistée dans le navigateur et protégées par des règles de sécurité : chaque session n'accède qu'à ses propres données. Les sessions ne sont pas transférées entre appareils ; effacer les données du navigateur peut rendre la session et ses données inaccessibles. Une copie locale est conservée pour le fonctionnement hors-ligne (non chiffrée par l'application : évitez les appareils partagés). DayFlow n'initialise pas Firebase Analytics et n'envoie pas d'événements de mesure d'audience.
 
 Les deux hébergeurs appliquent des en-têtes de sécurité depuis `vercel.json` et `public/_headers`. Après toute modification de `firestore.rules`, exécutez `npm run test:rules` uniquement sur l'émulateur local. Les exigences de divulgation et le périmètre figurent dans [SECURITY.md](SECURITY.md) ; le rapport détaillé est dans [docs/SECURITY.md](docs/SECURITY.md).
 
@@ -387,11 +392,9 @@ MIT — libre d'utilisation et de modification.
 
 ### 6. Authentification
 
-- Utiliser Google et l'email/mot de passe via Firebase Auth.
-- Utiliser `signInWithPopup` sur ordinateur et `signInWithRedirect` sur mobile ou dans la PWA installée.
-- Écouter `onAuthStateChanged` sans bloquer l'interface : l'application s'ouvre en mode invité et demande l'authentification uniquement avant la création d'une tâche.
-- Ajouter le domaine de production (`*.pages.dev` ou le domaine personnalisé) à la liste des domaines autorisés.
-- **Attention à Google sur Cloudflare Pages :** `signInWithRedirect` peut échouer sur les navigateurs qui bloquent le stockage tiers lorsque l'application n'est pas hébergée sur Firebase Hosting. Tester ce parcours au premier déploiement Cloudflare Pages. Solutions possibles : utiliser la popup, configurer un proxy `/__/auth`, ou proposer la connexion par e-mail comme solution de secours.
+- Activer uniquement le fournisseur anonyme Firebase Auth.
+- Restaurer la session existante au lancement ou en créer une automatiquement avant l'accès à Firestore.
+- Les sessions anonymes sont propres à chaque navigateur/appareil et ne peuvent pas être récupérées après effacement des données du site.
 
 ### 7. Règles de sécurité Firestore
 

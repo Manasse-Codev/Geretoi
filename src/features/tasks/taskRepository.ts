@@ -91,6 +91,7 @@ export async function createTask(uid: string, input: TaskInput, now = new Date()
     title: input.title.trim(),
     ...(input.description === undefined ? {} : { description: input.description }),
     status: 'active', completedAt: null, deletedAt: null, dueDate: input.dueDate ?? null,
+    reminderAt: input.reminderAt ?? null, reminderSentAt: null,
     priority: input.priority ?? 3, startTime: input.startTime ?? null, estimatedMinutes: input.estimatedMinutes ?? null,
     listId: input.listId ?? null, tags: input.tags ?? [], links: input.links ?? [], subtasks: input.subtasks ?? [],
     recurrence: input.recurrence ?? null, reminders: input.reminders ?? [], createdAt: now, updatedAt: now,
@@ -106,6 +107,7 @@ async function updateTaskFields(uid: string, taskId: string, changes: Partial<Ta
     throw new DataError('invalidData');
   }
   const safeChanges = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined)) as Partial<Task>;
+  if ('reminderAt' in changes) safeChanges.reminderSentAt = null;
   delete safeChanges.id;
   delete safeChanges.createdAt;
   delete safeChanges.updatedAt;
@@ -151,7 +153,7 @@ export async function duplicateTask(uid: string, taskId: string, now = new Date(
   return createTask(uid, {
     title: source.title,
     ...(source.description === undefined ? {} : { description: source.description }),
-    priority: source.priority, dueDate: source.dueDate, startTime: source.startTime, estimatedMinutes: source.estimatedMinutes,
+    priority: source.priority, dueDate: source.dueDate, reminderAt: source.reminderAt, startTime: source.startTime, estimatedMinutes: source.estimatedMinutes,
     listId: source.listId, tags: source.tags, links: source.links, subtasks: source.subtasks.map((item) => ({ ...item })),
     recurrence: source.recurrence, reminders: source.reminders,
   }, now, waitForServer);

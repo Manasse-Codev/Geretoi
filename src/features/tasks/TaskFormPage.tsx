@@ -23,12 +23,14 @@ export function TaskFormPage() {
   const navigate = useNavigate();
   const { taskId } = useParams<{ taskId: string }>();
   const actions = useTaskActions();
+  const getTask = actions.get;
   const listsState = useLists(); const lists = listsState.lists;
   const tagsState = useTags(); const tags = tagsState.tags;
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [date, setDate] = useState(localDateString(new Date()));
   const [time, setTime] = useState('09:30');
+  const [reminderTime, setReminderTime] = useState('');
   const [priority, setPriority] = useState<TaskPriority>(3);
   const [listId, setListId] = useState('');
   const [minutes, setMinutes] = useState<number | null>(null);
@@ -44,14 +46,15 @@ export function TaskFormPage() {
   useEffect(() => {
     let active = true;
     if (!taskId) return () => undefined;
-    void actions.get(taskId).then((task) => {
+    void getTask(taskId).then((task) => {
       if (!active) return;
       setTitle(task.title); setDescription(task.description ?? ''); setDate(task.dueDate ? localDateString(task.dueDate) : '');
       setTime(task.startTime ?? ''); setPriority(task.priority); setListId(task.listId ?? '');
+      setReminderTime(task.reminderAt ? `${`${task.reminderAt.getHours()}`.padStart(2, '0')}:${`${task.reminderAt.getMinutes()}`.padStart(2, '0')}` : '');
       setMinutes(task.estimatedMinutes ?? null); setSelectedTags(task.tags); setSubtasks(task.subtasks); setLoadingTask(false);
     }).catch(() => { if (active) { setError(fr.data.errors.notFound); setLoadingTask(false); } });
     return () => { active = false; };
-  }, [actions.get, taskId]);
+  }, [getTask, taskId]);
   useEffect(() => () => setUnsavedChanges(false), []);
 
   function makeDueDate(value: string) {
@@ -59,16 +62,23 @@ export function TaskFormPage() {
     const [year, month, day] = value.split('-').map(Number);
     return year && month && day ? new Date(year, month - 1, day, 0, 0, 0, 0) : null;
   }
+  function makeReminderDate(dateValue: string, timeValue: string) {
+    const due = makeDueDate(dateValue);
+    if (!due || !timeValue) return null;
+    const [hours, minutesValue] = timeValue.split(':').map(Number);
+    due.setHours(hours ?? 0, minutesValue ?? 0, 0, 0);
+    return due;
+  }
 
   async function submit(again = false) {
     if (!title.trim() || submitting) { if (!title.trim()) setError(fr.taskForm.emptyTitle); return; }
     setError(null);
     setSubmitting(true);
     try {
-      if (taskId) await actions.update(taskId, { title, description, priority, dueDate: makeDueDate(date), startTime: time || null, estimatedMinutes: minutes, listId: listId || null, tags: selectedTags, subtasks });
-      else await actions.create({ title, description, priority, dueDate: makeDueDate(date), startTime: time || null, estimatedMinutes: minutes, listId: listId || null, tags: selectedTags, subtasks });
+      if (taskId) await actions.update(taskId, { title, description, priority, dueDate: makeDueDate(date), reminderAt: makeReminderDate(date, reminderTime), startTime: time || null, estimatedMinutes: minutes, listId: listId || null, tags: selectedTags, subtasks });
+      else await actions.create({ title, description, priority, dueDate: makeDueDate(date), reminderAt: makeReminderDate(date, reminderTime), startTime: time || null, estimatedMinutes: minutes, listId: listId || null, tags: selectedTags, subtasks });
       if (!taskId) window.dispatchEvent(new Event('dayflow:task-created'));
-      if (again) { setTitle(''); setDescription(''); setSubtasks([]); setDraftSubtask(''); }
+      if (again) { setTitle(''); setDescription(''); setSubtasks([]); setDraftSubtask(''); setReminderTime(''); }
       else { setUnsavedChanges(false); navigate(-1); }
     } catch { setError(actions.errorMessage ?? fr.task.createError); }
     finally { setSubmitting(false); }
@@ -103,6 +113,7 @@ export function TaskFormPage() {
         <button aria-expanded={detailsOpen} className="accordion-trigger" onClick={() => setDetailsOpen((value) => !value)} type="button"><span><SlidersHorizontal size={19} />{fr.taskForm.moreDetails}</span><ChevronDown className={detailsOpen ? 'accordion-chevron is-open' : 'accordion-chevron'} size={18} /></button>
         {detailsOpen && <div className="task-details__body">
           <div className="form-two-col"><TextField label={fr.task.dueDate} onChange={(event) => setDate(event.currentTarget.value)} type="date" value={date} /><TextField label={fr.taskForm.time} onChange={(event) => setTime(event.currentTarget.value)} type="time" value={time} /></div>
+          <TextField disabled={!date} label={fr.taskForm.reminder} onChange={(event) => setReminderTime(event.currentTarget.value)} type="time" value={reminderTime} />
           <TextField label={fr.task.description} onChange={(event) => setDescription(event.currentTarget.value)} placeholder="Ajouter quelques détails…" value={description} />
           <EstimatedDurationField onChange={setMinutes} value={minutes} />
           <fieldset className="choice-field"><legend>{fr.task.priority}</legend><div className="choice-row">{priorities.map((value) => <button aria-pressed={priority === value} className={`priority-choice priority-choice--${value}`} key={value} onClick={() => setPriority(value)} type="button">{fr.priorities[value].label}</button>)}</div></fieldset>

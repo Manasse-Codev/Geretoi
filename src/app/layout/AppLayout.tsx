@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Clock3, Moon, Settings, Sun } from 'lucide-react';
+import { Bell, Clock3, Moon, Settings, Sun, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { BottomNav, type BottomNavTab } from '@/components/BottomNav';
 import { Button } from '@/components/Button';
@@ -17,8 +17,9 @@ import { useAuth } from '@/features/auth/useAuth';
 import { preloadPrimaryRoutes } from '@/app/router';
 import { fr } from '@/i18n/fr';
 import { hasPendingUnsavedChanges } from '@/lib/unsavedChanges';
-import { AuthDialog } from '@/features/auth/AuthDialog';
 import { WelcomeDialog } from '@/components/WelcomeDialog';
+import { firebaseApp } from '@/lib/firebase';
+import { getMessaging, isSupported, onMessage } from 'firebase/messaging';
 
 export function AppLayout() {
   return <InstallPromptProvider><AppLayoutContent /></InstallPromptProvider>;
@@ -33,7 +34,7 @@ function AppLayoutContent() {
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const previousPath = useRef(location.pathname);
   const [pulseKey, setPulseKey] = useState(0);
-  const [authOpen, setAuthOpen] = useState(false);
+  const [pushToast, setPushToast] = useState<{ title: string; body: string } | null>(null);
   const [welcomeOpen, setWelcomeOpen] = useState(() => {
     try { return localStorage.getItem('dayflow-welcome-seen') !== 'true'; } catch { return true; }
   });
@@ -47,6 +48,18 @@ function AppLayoutContent() {
     const onTaskCreated = () => setPulseKey((value) => value + 1);
     window.addEventListener('dayflow:task-created', onTaskCreated);
     return () => window.removeEventListener('dayflow:task-created', onTaskCreated);
+  }, []);
+  useEffect(() => {
+    let unsubscribe: (() => void) | undefined;
+    let timer = 0;
+    void isSupported().then((supported) => {
+      if (supported && 'Notification' in window && Notification.permission === 'granted') unsubscribe = onMessage(getMessaging(firebaseApp), (payload) => {
+        setPushToast({ title: payload.data?.title ?? payload.notification?.title ?? 'Rappel', body: payload.data?.body ?? payload.notification?.body ?? 'Une tâche vous attend.' });
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => setPushToast(null), 6000);
+      });
+    }).catch(() => undefined);
+    return () => { unsubscribe?.(); window.clearTimeout(timer); };
   }, []);
   useEffect(() => {
     const isEditingElement = (element: Element | null) => element instanceof HTMLElement &&
@@ -98,15 +111,7 @@ function AppLayoutContent() {
   const active: BottomNavTab = location.pathname.startsWith('/planner') ? 'planner' : location.pathname.startsWith('/lists') ? 'lists' : location.pathname.startsWith('/stats') || location.pathname.startsWith('/history') || location.pathname.startsWith('/trash') ? 'stats' : 'today';
   const toggleTheme = () => void update({ theme: preferences.theme === 'dark' ? 'light' : 'dark' }).catch(() => undefined);
 
-  function requestCreateTask() {
-    if (user) navigate('/new');
-    else setAuthOpen(true);
-  }
-
-  function completeAuthentication() {
-    setAuthOpen(false);
-    navigate('/new');
-  }
+  function requestCreateTask() { navigate('/new'); }
 
   return <div className="app-shell">
     {!isTaskForm && <header className="app-topbar">
@@ -134,7 +139,7 @@ function AppLayoutContent() {
     {!isTaskForm && !isSettingsPage && install.showCard && !isEditingText && !hasPendingUnsavedChanges() && <InstallCard isIOS={install.isIOS} onInstall={install.requestInstall} onLater={install.dismissCard} visible />}
     <InstallGuideSheet isIOS={install.isIOS} isSafari={install.isSafari} onClose={install.closeGuide} open={install.guideOpen} />
     {install.successToast && <InstallToast onDismiss={install.dismissToast} />}
+    {pushToast && <aside className="push-toast surface-raised" role="status"><Bell aria-hidden="true" size={18} /><span><strong>{pushToast.title}</strong><span>{pushToast.body}</span></span><button aria-label="Fermer" className="icon-button" onClick={() => setPushToast(null)} type="button"><X size={16} /></button></aside>}
     {!isTaskForm && <WelcomeDialog onClose={() => setWelcomeOpen(false)} open={welcomeOpen} />}
-    {!isTaskForm && <AuthDialog onAuthenticated={completeAuthentication} onClose={() => setAuthOpen(false)} open={authOpen} />}
   </div>;
 }

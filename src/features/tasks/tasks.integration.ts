@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createUserWithEmailAndPassword, deleteUser, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { deleteUser, signInAnonymously } from 'firebase/auth';
 import { disableNetwork, doc, getDoc, getDocFromServer, enableNetwork, writeBatch } from 'firebase/firestore';
 import { auth, firebaseApp } from '@/lib/firebase';
 import type { Task } from '@/types/models';
@@ -22,15 +22,12 @@ if (firebaseApp.options.projectId !== firebaseProjectConfig.projects?.default) {
 }
 
 let currentUid: string | null = null;
-const createdUsers: Array<{ uid: string; email: string; password: string }> = [];
+const createdUsers: string[] = [];
 
 async function createTestUser(): Promise<string> {
-  const suffix = `${Date.now()}-${crypto.randomUUID()}`;
-  const email = `dayflow-${suffix}@example.test`;
-  const password = 'Test-password-123';
-  const credential = await createUserWithEmailAndPassword(auth, email, password);
+  const credential = await signInAnonymously(auth);
   currentUid = credential.user.uid;
-  createdUsers.push({ uid: credential.user.uid, email, password });
+  createdUsers.push(credential.user.uid);
   return currentUid;
 }
 
@@ -50,15 +47,7 @@ function listenUntil(
 
 beforeEach(async () => { await createTestUser(); });
 afterEach(async () => {
-  for (const testUser of createdUsers) {
-    if (auth.currentUser?.uid !== testUser.uid) {
-      if (auth.currentUser) await signOut(auth);
-      const credential = await signInWithEmailAndPassword(auth, testUser.email, testUser.password);
-      await deleteUser(credential.user);
-    } else if (auth.currentUser) {
-      await deleteUser(auth.currentUser);
-    }
-  }
+  if (auth.currentUser && createdUsers.includes(auth.currentUser.uid)) await deleteUser(auth.currentUser);
   createdUsers.length = 0;
   currentUid = null;
 });
@@ -133,6 +122,8 @@ describe('dépôt des tâches sur les émulateurs Auth et Firestore', () => {
         completedAt: now,
         deletedAt: null,
         dueDate: null,
+        reminderAt: null,
+        reminderSentAt: null,
         priority: 3,
         estimatedMinutes: 15,
         listId: null,
@@ -212,16 +203,7 @@ describe('dépôt des tâches sur les émulateurs Auth et Firestore', () => {
   it('isole les données entre deux utilisateurs', async () => {
     const ownerUid = currentUid as string;
     const ownerTask = await createTask(ownerUid, { title: 'Privée' });
-    await signOut(auth);
-    const otherUid = await createTestUser();
-    const otherTask = await createTask(otherUid, { title: 'Autre utilisateur' });
-    await signOut(auth);
-    // Reconnect the original owner through the Auth Emulator.
-    const owner = createdUsers.find((item) => item.uid === ownerUid);
-    if (!owner) throw new Error('Utilisateur de test introuvable.');
-    await signInWithEmailAndPassword(auth, owner.email, owner.password);
-    // The owner UID is supplied to the repository; Firestore rules still enforce the active token.
-    await expect(getTask(otherUid, otherTask.id)).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(getTask('different-test-user', ownerTask.id)).rejects.toMatchObject({ code: 'permission-denied' });
     expect((await getTask(ownerUid, ownerTask.id)).title).toBe('Privée');
   });
 

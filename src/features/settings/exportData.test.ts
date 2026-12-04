@@ -5,7 +5,7 @@ import type { ExportData } from './exportData';
 const date = new Date('2026-01-02T03:04:05.000Z');
 const data: ExportData = {
   tasks: [{
-    id: 'task-1', title: '=formule', description: '+texte', status: 'done', completedAt: date, deletedAt: null,
+    id: 'task-1', title: '=formule', description: '+texte', status: 'done', completedAt: date, deletedAt: null, reminderAt: null, reminderSentAt: null,
     dueDate: date, priority: 1, startTime: '08:30', estimatedMinutes: 45, listId: 'list-1',
     tags: ['Important', 'Équipe'], links: ['https://example.test'], subtasks: [
       { id: 'sub-1', title: 'Sous-tâche', done: true }, { id: 'sub-2', title: 'À faire', done: false },

@@ -6,7 +6,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { fr } from '@/i18n/fr';
 import { AuthContext } from '@/features/auth/authContext';
 import { auth } from '@/lib/firebase';
-import { continueAnonymously, createEmailAccount, PendingWritesError, sendPasswordReset, signInWithEmail, signOutCurrentUser } from '@/features/auth/authService';
+import { continueAnonymously } from '@/features/auth/authService';
 import type { AuthContextValue, AuthErrorCode } from '@/features/auth/authTypes';
 import type { UserPreferences } from '@/types/models';
 
@@ -19,17 +19,9 @@ const defaultPreferences: UserPreferences = {
 };
 
 function toAuthErrorCode(error: unknown): AuthErrorCode {
-  if (error instanceof PendingWritesError) return 'pendingWrites';
   const code = error instanceof FirebaseError ? error.code : '';
   if (typeof navigator !== 'undefined' && !navigator.onLine && ['auth/network-request-failed', 'unavailable', 'deadline-exceeded'].includes(code)) return 'offline';
-  if (code === 'auth/invalid-email') return 'invalidEmail';
-  if (code === 'auth/email-already-in-use') return 'emailInUse';
-  if (code === 'auth/too-many-requests') return 'tooManyRequests';
   if (code === 'auth/operation-not-allowed') return 'providerUnavailable';
-  if (code === 'auth/weak-password') return 'weakPassword';
-  if (['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-login-credentials'].includes(code)) {
-    return 'invalidCredentials';
-  }
   if (['auth/network-request-failed', 'unavailable', 'deadline-exceeded'].includes(code)) return 'networkUnavailable';
   return 'unknown';
 }
@@ -65,8 +57,18 @@ export function AuthProvider({ children }: PropsWithChildren) {
       auth,
       (currentUser) => {
         if (!active) return;
-        setUser(currentUser);
-        setLoading(false);
+        if (currentUser) {
+          setUser(currentUser);
+          setLoading(false);
+          setError(null);
+          return;
+        }
+        setLoading(true);
+        void continueAnonymously().catch((caught: unknown) => {
+          if (!active) return;
+          setError(toAuthErrorCode(caught));
+          setLoading(false);
+        });
       },
       (caught) => {
         if (!active) return;
@@ -79,6 +81,20 @@ export function AuthProvider({ children }: PropsWithChildren) {
       unsubscribe();
     };
   }, [reportError]);
+
+  const retry = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    void continueAnonymously().catch((caught: unknown) => {
+      setError(toAuthErrorCode(caught));
+      setLoading(false);
+    });
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [retry]);
 
   useEffect(() => {
     if (!user) return undefined;
@@ -106,46 +122,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
         }));
   }, [authenticatedUid]);
 
-  const runAuthAction = useCallback(async <T,>(action: () => Promise<T>): Promise<T | undefined> => {
-    setError(null);
-    try {
-      return await action();
-    } catch (caught: unknown) {
-      reportError(caught);
-      return undefined;
-    }
-  }, [reportError]);
-
-  const signIn = useCallback(async (email: string, password: string) => {
-    await runAuthAction(() => signInWithEmail(email, password));
-  }, [runAuthAction]);
-  const register = useCallback(async (email: string, password: string) => {
-    await runAuthAction(() => createEmailAccount(email, password));
-  }, [runAuthAction]);
-  const resetPassword = useCallback(async (email: string) => {
-    const result = await runAuthAction(() => sendPasswordReset(email));
-    return result !== undefined;
-  }, [runAuthAction]);
-  const continueAnonymouslyAction = useCallback(async () => {
-    await runAuthAction(continueAnonymously);
-  }, [runAuthAction]);
-  const signOutUser = useCallback(async () => {
-    await runAuthAction(signOutCurrentUser);
-  }, [runAuthAction]);
-  const clearError = useCallback(() => setError(null), []);
-
   const value = useMemo<AuthContextValue>(() => ({
     user,
     loading,
-    error,
-    errorMessage: error ? fr.auth.errors[error] : null,
-    signIn,
-    register,
-    resetPassword,
-    signOut: signOutUser,
-    clearError,
-    continueAnonymously: continueAnonymouslyAction,
-  }), [clearError, continueAnonymouslyAction, error, loading, register, resetPassword, signIn, signOutUser, user]);
+    errorMessage: error ? (fr.auth.errors[error] ?? fr.auth.errors.unknown) : null,
+    retry,
+  }), [error, loading, retry, user]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

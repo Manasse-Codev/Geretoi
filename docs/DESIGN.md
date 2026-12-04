@@ -122,21 +122,13 @@ contenu dépasse la largeur disponible, ils passent en défilement horizontal co
 que de couper le texte. Les lignes de réglages deviennent verticales sous `600px` afin que le
 contrôle occupe toute la largeur ; les interrupteurs et valeurs longues suivent la même règle.
 
-### Parcours invité et authentification différée
+### Session anonyme
 
-DayFlow s'ouvre directement sur l'interface principale, même lorsqu'aucun compte n'est connecté. Les écrans de découverte affichent un état vide neutre et ne présentent jamais de tâches personnelles fictives ; les lectures et écritures Firestore restent désactivées sans UID authentifié.
-
-La création d'une tâche (`Nouvelle tâche`, bouton d'ajout rapide ou route `/new`) ouvre la feuille d'authentification. Elle propose l'inscription ou la connexion par adresse e-mail et mot de passe, ainsi que la création d'une session anonyme pour découvrir l'application ; la fermeture laisse l'utilisateur découvrir l'application. Après réussite, la feuille se ferme et le formulaire demandé s'ouvre directement.
+Au lancement, DayFlow reprend la session Firebase anonyme persistée dans le navigateur ou en crée une automatiquement. Toutes les pages et opérations sont directement accessibles ; Firestore associe les données à l'UID de cette session.
 
 Lors du premier lancement sur un appareil, une feuille de bienvenue explique les trois bénéfices principaux de DayFlow. Sa fermeture est mémorisée dans `localStorage`, avec les thèmes existants et `prefers-reduced-motion`.
 
-### Authentification
-
-L'écran et la feuille d'authentification utilisent une composition aérée, avec une largeur maximale tokenisée (`--auth-content-max`), des champs de `3.25rem` à `3.5rem` de haut et des cibles d'action d'au moins `44px`. Les surfaces restent Soft UI, mais l'ombre est volontairement discrète pour éviter l'effet de petite boîte enfermée.
-
-L'authentification principale utilise Firebase Authentication avec une adresse e-mail et un mot de passe d'au moins six caractères. Le formulaire permet l'inscription, la connexion, l'affichage du mot de passe et la réinitialisation par e-mail. Une session anonyme est créée uniquement lorsque l'utilisateur choisit « Continuer sans compte » et reste persistante entre les ouvertures.
-
-Les comptes anonymes restent séparés des comptes e-mail : aucune fusion automatique n'est effectuée. L'utilisateur peut continuer sans compte ou créer un compte e-mail selon le parcours choisi.
+Chaque navigateur/appareil reçoit un UID anonyme distinct. Les données ne peuvent donc pas être récupérées sur un autre appareil ; effacer les données du site peut faire perdre l'accès à la session et à ses documents Firestore.
 
 ## Formes, ombres et espacements
 
@@ -165,7 +157,7 @@ Les tokens couvrent 120, 240, 400 et 800 ms pour la seule exception de progressi
 
 - **Aujourd'hui** : en-tête profil/marque et réglages, sélecteur de thème, date et titre, recherche avec filtres, carte Top 3 avec anneau de progression, filtres en puces, tâches avec priorité/liste/heure/sous-tâches/récurrence, actions rapides, carte de routine/habitude, dock de navigation et bouton flottant d'ajout.
 - **Nouvelle tâche** : feuille basse avec poignée, annulation et validation, champ de titre, choix rapide de date, priorité, liste, rappel et Top 3, détails dépliables, calendrier/heure, durées estimées, priorités, checklist de sous-tâches et zone d'action fixe.
-- **Réglages** : profil et synchronisation, apparence (thème, accent, densité, page d'accueil), notifications et heures, planification, compte/hors-ligne, import/export et corbeille, informations de version, aide, déconnexion et suppression de compte.
+- **Réglages** : session et synchronisation, apparence (thème, accent, densité, page d'accueil), notifications et heures, planification, données hors-ligne, import/export et corbeille, informations de version et aide.
 - **Historique** : recherche et filtre, onglets terminées/supprimées/toutes, synthèse de performance, anneau de réussite, compteurs, heatmap d'activité et série, filtres listes/étiquettes, tâches groupées par jour, action de réouverture et notification annulable, dock de navigation.
 - **Composants transverses** : cartes en relief, champs en creux, boutons primaires/secondaires, puces, segments, interrupteurs, cases rondes, chevrons, toasts, anneaux et icônes avec texte.
 

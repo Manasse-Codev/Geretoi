@@ -4,7 +4,6 @@ import { FirebaseConfigurationGate } from '@/app/FirebaseConfigurationGate';
 
 const completeRequiredConfig = {
   VITE_FIREBASE_API_KEY: 'test-api-key',
-  VITE_FIREBASE_AUTH_DOMAIN: 'example.firebaseapp.com',
   VITE_FIREBASE_PROJECT_ID: 'example-project',
   VITE_FIREBASE_APP_ID: '1:123:web:abc',
 };

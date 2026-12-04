@@ -3,10 +3,12 @@ import type { FirestoreDataConverter, QueryDocumentSnapshot, SnapshotOptions, Wi
 import type { Recurrence, Reminder, Subtask, Task, TaskPriority, TaskStatus } from '@/types/models';
 import { isValidDurationMinutes } from '@/lib/duration';
 
-type TaskDocument = Omit<Task, 'id' | 'completedAt' | 'deletedAt' | 'dueDate' | 'createdAt' | 'updatedAt' | 'reminders'> & {
+type TaskDocument = Omit<Task, 'id' | 'completedAt' | 'deletedAt' | 'dueDate' | 'reminderAt' | 'reminderSentAt' | 'createdAt' | 'updatedAt' | 'reminders'> & {
   completedAt: Timestamp | null;
   deletedAt: Timestamp | null;
   dueDate: Timestamp | null;
+  reminderAt: Timestamp | null;
+  reminderSentAt: Timestamp | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
   reminders: Array<Omit<Reminder, 'at'> & { at: Timestamp }>;
@@ -66,6 +68,8 @@ function fromDocument(id: string, value: Partial<TaskDocument>): Task {
     completedAt: asDate(value.completedAt),
     deletedAt: asDate(value.deletedAt),
     dueDate: asDate(value.dueDate),
+    reminderAt: asDate(value.reminderAt),
+    reminderSentAt: asDate(value.reminderSentAt),
     priority,
     ...(typeof value.startTime === 'string' || value.startTime === null ? { startTime: value.startTime } : {}),
     ...(isValidDurationMinutes(value.estimatedMinutes) || value.estimatedMinutes === null ? { estimatedMinutes: value.estimatedMinutes } : {}),
@@ -91,6 +95,8 @@ export const taskConverter: FirestoreDataConverter<Task, TaskDocument> = {
       completedAt: timestamp(fields.completedAt),
       deletedAt: timestamp(fields.deletedAt),
       dueDate: timestamp(fields.dueDate),
+      reminderAt: timestamp(fields.reminderAt),
+      reminderSentAt: timestamp(fields.reminderSentAt),
       createdAt: fields.createdAt instanceof Date ? serverTimestamp() : fields.createdAt,
       updatedAt: fields.updatedAt instanceof Date ? serverTimestamp() : fields.updatedAt,
       reminders: Array.isArray(reminders)
