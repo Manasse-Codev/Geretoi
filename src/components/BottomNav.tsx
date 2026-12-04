@@ -143,6 +143,7 @@ export function BottomNav({ active, onNavigate, onAdd, addButtonRef, pulseKey = 
         <span aria-hidden="true" className="bottom-nav__add-shadow" data-engaged={engaged} data-floating={floating} data-pressed={pressed} />
         <button
           aria-label={fr.design.bottomNav.add}
+          data-task-create-trigger
           className={`bottom-nav__add focus-ring${opening ? ' bottom-nav__add--opening' : ''}${scrollingDown ? ' bottom-nav__add--scrolling-down' : ''}${prefersReducedMotion ? ' bottom-nav__add--reduced' : ''}`}
           data-floating={floating}
           data-engaged={engaged}

@@ -32,6 +32,11 @@ function AppLayoutContent() {
   const isSettingsPage = location.pathname === '/settings';
   const prefersReducedMotion = useReducedMotion() ?? false;
   const addButtonRef = useRef<HTMLButtonElement>(null);
+  const taskFormOpenerRef = useRef<HTMLElement | null>(null);
+  const taskFormOpenerSelectorRef = useRef<string | null>(null);
+  const restoreTaskFormFocusRef = useRef(false);
+  const isTaskFormRef = useRef(isTaskForm);
+  isTaskFormRef.current = isTaskForm;
   const previousPath = useRef(location.pathname);
   const [pulseKey, setPulseKey] = useState(0);
   const [pushToast, setPushToast] = useState<{ title: string; body: string } | null>(null);
@@ -92,9 +97,41 @@ function AppLayoutContent() {
     return () => window.clearTimeout(timer);
   }, [location.pathname]);
   useEffect(() => {
-    if ((previousPath.current === '/new' || previousPath.current.startsWith('/edit/')) && location.pathname !== '/new' && !location.pathname.startsWith('/edit/')) addButtonRef.current?.focus();
+    const rememberOpener = (event: MouseEvent) => {
+      if (isTaskFormRef.current || !(event.target instanceof Element)) return;
+      const control = event.target.closest<HTMLElement>('button, a[href]');
+      if (control) {
+        taskFormOpenerRef.current = control;
+        taskFormOpenerSelectorRef.current = control.hasAttribute('data-task-create-trigger')
+          ? '[data-task-create-trigger]'
+          : control.dataset.taskEditTrigger
+            ? `[data-task-edit-trigger="${CSS.escape(control.dataset.taskEditTrigger)}"]`
+            : null;
+      }
+    };
+    document.addEventListener('click', rememberOpener, true);
+    return () => document.removeEventListener('click', rememberOpener, true);
+  }, []);
+  useEffect(() => {
+    if ((previousPath.current === '/new' || previousPath.current.startsWith('/edit/')) && location.pathname !== '/new' && !location.pathname.startsWith('/edit/')) {
+      restoreTaskFormFocusRef.current = true;
+    }
     previousPath.current = location.pathname;
   }, [location.pathname]);
+  function restoreTaskFormFocus() {
+    if (!restoreTaskFormFocusRef.current) return;
+    restoreTaskFormFocusRef.current = false;
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      const matchingOpener = taskFormOpenerSelectorRef.current
+        ? document.querySelector<HTMLElement>(taskFormOpenerSelectorRef.current)
+        : null;
+      const opener = matchingOpener ?? taskFormOpenerRef.current;
+      if (opener?.isConnected) opener.focus();
+      else addButtonRef.current?.focus();
+      taskFormOpenerRef.current = null;
+      taskFormOpenerSelectorRef.current = null;
+    }));
+  }
   useEffect(() => {
     if (!user) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string; downlink?: number } }).connection;
@@ -125,7 +162,7 @@ function AppLayoutContent() {
     </header>}
     {isTaskForm && <div className="app-sync--form"><SyncIndicator /></div>}
     {preferencesError && <div className="page-content"><RetryNotice loading={preferencesLoading} message={fr.settingsPage.saveError} onRetry={retryPreferences} /></div>}
-    <AnimatePresence initial={false} mode="wait">
+    <AnimatePresence initial={false} mode="wait" onExitComplete={restoreTaskFormFocus}>
       <motion.main
         animate={{ opacity: 1, y: 0 }}
         className="page-content"

@@ -42,7 +42,7 @@ export function TaskCard({ task, onComplete, onReopen, onDelete, onSubtask, onRe
       </div>
       <div className="task-card__actions">
         {variant === 'active' && <>
-          {onEdit && <button className="icon-button surface-raised" onClick={onEdit} aria-label={`${fr.listsPage.edit} : ${task.title}`} type="button"><Pencil size={18} /></button>}
+          {onEdit && <button className="icon-button surface-raised" data-task-edit-trigger={task.id} onClick={onEdit} aria-label={`${fr.listsPage.edit} : ${task.title}`} type="button"><Pencil size={18} /></button>}
           {onReschedule && <button className="icon-button surface-raised" onClick={onReschedule} aria-label={`${fr.task.reschedule} : ${task.title}`} type="button"><Clock3 size={18} /></button>}
           {onDelete && <button className="icon-button surface-raised" onClick={onDelete} aria-label={`${fr.task.delete} : ${task.title}`} type="button"><Trash2 size={18} /></button>}
         </>}

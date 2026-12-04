@@ -104,10 +104,10 @@ describe('TextField', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Autre' }));
       fireEvent.change(screen.getByRole('textbox', { name: 'Minutes' }), { target: { value: '90' } });
       expect(values.at(-1)).toBe(90);
-      expect(screen.getByRole('textbox', { name: 'Heures' })).toHaveValue('1');
-      expect(screen.getByRole('textbox', { name: 'Minutes' })).toHaveValue('30');
+      expect((screen.getByRole('textbox', { name: 'Heures' }) as HTMLInputElement).value).toBe('1');
+      expect((screen.getByRole('textbox', { name: 'Minutes' }) as HTMLInputElement).value).toBe('30');
       fireEvent.change(screen.getByRole('textbox', { name: 'Minutes' }), { target: { value: '-5' } });
-      expect(screen.getByRole('textbox', { name: 'Minutes' })).toHaveValue('30');
+      expect((screen.getByRole('textbox', { name: 'Minutes' }) as HTMLInputElement).value).toBe('30');
       fireEvent.click(screen.getByRole('button', { name: 'Effacer' }));
       expect(values.at(-1)).toBeNull();
     });
